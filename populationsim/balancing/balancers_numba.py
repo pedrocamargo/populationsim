@@ -62,7 +62,9 @@ def _parallel_min_entries():
     return PARALLEL_MIN_ENTRIES if numba.get_num_threads() > 1 else SERIAL_ONLY
 
 
-@njit(cache=True)
+# Without an explicit fastmath=False numba compiles this with the balancers' fastmath,
+# and the two passes below can then disagree on which NaN entries are nonzero.
+@njit(fastmath=False, cache=True)
 def incidence_to_sparse_rows(incidence: np.ndarray):
     """
     Gather the nonzero entries of each control row of a dense incidence matrix.

@@ -267,6 +267,26 @@ def test_incidence_to_sparse_rows_round_trip(dtype):
     assert row_start[-1] == np.count_nonzero(incidence)
 
 
+def test_incidence_to_sparse_rows_keeps_nan_when_called_from_fastmath():
+    """Blank seed values reach the balancers as NaN and must not corrupt the index."""
+    import numba
+
+    incidence = np.ones((4, 2613))
+    incidence[2, :2560] = np.nan
+    # read-only is a separate numba type, so this compiles afresh in fastmath_caller
+    incidence.flags.writeable = False
+
+    @numba.njit(fastmath=True)
+    def fastmath_caller(incidence):
+        return incidence_to_sparse_rows(incidence)
+
+    row_start, sample_index, value = fastmath_caller(incidence)
+
+    npt.assert_array_equal(row_start, np.arange(5) * 2613)
+    npt.assert_array_equal(sample_index, np.tile(np.arange(2613), 4))
+    npt.assert_array_equal(value, incidence.ravel())
+
+
 @pytest.mark.parametrize("initial_out_of_bounds", [False, True])
 @pytest.mark.parametrize("iterations", [1, 3, 150, 10000])
 def test_single_balancer_matches_dense_reference(initial_out_of_bounds, iterations):
